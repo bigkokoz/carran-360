@@ -256,7 +256,7 @@
     renderer.domElement.addEventListener('pointermove', e=>{
       if(!down) return;
       const mov=Math.hypot(e.clientX-down[0],e.clientY-down[1]);
-      if(mov>4 && enTour){ mirarLibreHasta = performance.now()+4000; movidoEnTour=true; }
+      if(mov>4 && enTour){ mirarLibreHasta = performance.now()+2500; movidoEnTour=true; }
     });
     renderer.domElement.addEventListener('pointerup', e=>{
       if(!down) return; const moved=Math.hypot(e.clientX-down[0],e.clientY-down[1]); down=null;
@@ -274,16 +274,18 @@
   // ancla el objetivo de giro al punto del suelo que la cámara está mirando,
   // sobre el mismo rayo de visión (no salta la vista, solo cambia el centro de giro)
   function fijarPivoteSuelo(){
-    if(!suelo) return;
     const dir = new THREE.Vector3().subVectors(controls.target, camera.position);
     if(dir.lengthSq()<1e-9) return;
     dir.normalize();
-    const denom = dir.dot(suelo.n);
-    if(Math.abs(denom)<1e-5) return;
-    const t = suelo.n.dot(new THREE.Vector3().subVectors(suelo.p, camera.position)) / denom;
-    if(t>0.3 && t<150){
-      controls.target.copy(camera.position).addScaledVector(dir, t);
+    let dist = 4*paso;                         // punto cercano, delante de donde estoy
+    if(suelo){
+      const denom = dir.dot(suelo.n);
+      if(Math.abs(denom)>1e-4){
+        const t = suelo.n.dot(new THREE.Vector3().subVectors(suelo.p, camera.position)) / denom;
+        if(t>0.3) dist = Math.min(t, 8*paso);  // si el suelo cae más cerca, úsalo
+      }
     }
+    controls.target.copy(camera.position).addScaledVector(dir, dist);
   }
 
   // --- Guías on/off ---------------------------------------------------------
@@ -318,6 +320,9 @@
     }
     if(!avanzando || pts.length<2) return;
 
+    // mientras el usuario mira, el recorrido se queda quieto y pivota desde donde está
+    if(now <= mirarLibreHasta) return;
+
     tourT += dt * baseRate * velMult[velIdx];
     if(tourT >= pts.length-1){            // llegó al final → termina y queda listo para empezar de nuevo
       pararTour(true); irA(home.pos, home.look); return;
@@ -325,11 +330,8 @@
     const i=Math.floor(tourT), f=tourT-i;
     const p = pts[i].clone().lerp(pts[Math.min(i+1,pts.length-1)], f);
     camera.position.lerp(p, 0.3);
-    // solo reencuadra la vista si el usuario no está mirando libremente
-    if(now > mirarLibreHasta){
-      const j = Math.min(pts.length-1, i+3);
-      controls.target.lerp(pts[j].clone(), 0.12);
-    }
+    const j = Math.min(pts.length-1, i+3);
+    controls.target.lerp(pts[j].clone(), 0.12);
   }
 
   function iniciarTour(){
