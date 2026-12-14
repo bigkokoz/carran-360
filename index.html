@@ -4,83 +4,92 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Carrán 360 — recorridos</title>
+<title>Recorridos 360 CC FLAÑO</title>
 <style>
   :root{ --oro:#ffd480; --verde:#33ff88; --bg:#0d0d0d; --card:#161616; --line:#333; }
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--bg);color:#eee;
     font-family:system-ui,Segoe UI,sans-serif;-webkit-text-size-adjust:100%}
-  .wrap{max-width:900px;margin:0 auto;padding:40px 20px 60px}
-  header{margin-bottom:28px}
+  .wrap{max-width:940px;margin:0 auto;padding:40px 20px 70px}
+  header{margin-bottom:30px}
   h1{font-size:30px;margin:0 0 6px;letter-spacing:.3px}
   h1 span{color:var(--oro)}
   .sub{color:#9ad;font-size:15px;line-height:1.5;margin:0}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:26px}
+
+  .cat{margin-top:34px}
+  .cat-tit{font-size:20px;margin:0 0 14px;padding-bottom:8px;border-bottom:1px solid var(--line);
+    display:flex;align-items:baseline;gap:10px}
+  .cat-tit .lugar{color:#888;font-size:14px;font-weight:400}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;
     display:flex;flex-direction:column;transition:.15s}
   .card.on:hover{border-color:var(--oro);transform:translateY(-2px)}
-  .thumb{height:140px;background:#1e241c;position:relative;display:flex;align-items:center;justify-content:center;
+  .thumb{height:150px;background:#1e241c;position:relative;display:flex;align-items:center;justify-content:center;
     background-size:cover;background-position:center}
   .thumb .em{font-size:46px;opacity:.85}
   .badge{position:absolute;top:10px;right:10px;font-size:11px;font-weight:700;padding:4px 9px;border-radius:20px}
   .badge.activo{background:var(--verde);color:#042}
-  .badge.proc{background:#443;color:#ffd480;border:1px solid #665}
+  .badge.proc{background:rgba(20,20,20,.8);color:#ffd480;border:1px solid #665}
   .body{padding:14px 16px 16px}
-  .body h2{font-size:18px;margin:0 0 4px}
+  .body h3{font-size:18px;margin:0 0 4px}
   .body p{margin:0;color:#aaa;font-size:13px;line-height:1.45}
   .go{display:block;margin-top:14px;text-align:center;text-decoration:none;font-weight:700;
     padding:10px;border-radius:12px;background:var(--oro);color:#111}
   .go.off{background:#222;color:#777;cursor:default;border:1px solid var(--line)}
-  footer{margin-top:40px;color:#666;font-size:12px;line-height:1.6}
+  footer{margin-top:44px;color:#666;font-size:12px;line-height:1.6}
   a.link{color:var(--oro)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>Carrán <span>360</span></h1>
-    <p class="sub">Recorridos 3D del terreno en el sur, junto al Lago Maihue.<br>
-      Entra a cada escena y camina con el mouse o el dedo.</p>
+    <h1>Recorridos <span>360</span> · CC FLAÑO</h1>
+    <p class="sub">Escenas 3D recorribles, capturadas con cámara 360.<br>
+      Entra a cada lugar y camina con el mouse o el dedo.</p>
   </header>
 
-  <div class="grid">
+  <!-- ===== CATEGORÍA: CARRÁN ===== -->
+  <section class="cat">
+    <h2 class="cat-tit">Carrán <span class="lugar">· sur de Chile, Lago Maihue</span></h2>
+    <div class="grid">
 
-    <!-- GOLF -->
-    <div class="card on">
-      <div class="thumb"><span class="em">⛳</span><span class="badge activo">Activo</span></div>
-      <div class="body">
-        <h2>Cancha de golf</h2>
-        <p>Pasto abierto, árboles y los cerros de fondo. Primera prueba.</p>
-        <a class="go" href="visor.html?f=golf_movil.splat&t=Cancha%20de%20golf">▶ Entrar</a>
+      <div class="card on">
+        <div class="thumb" style="background-image:url('covers/golf.jpg')"><span class="badge activo">Activo</span></div>
+        <div class="body">
+          <h3>Cancha de golf</h3>
+          <p>Pasto abierto, árboles y los cerros de fondo.</p>
+          <a class="go" href="visor.html?f=golf_movil.splat&t=Cancha%20de%20golf%20%E2%80%94%20Carr%C3%A1n">▶ Entrar</a>
+        </div>
       </div>
-    </div>
 
-    <!-- TERRENO -->
-    <div class="card">
-      <div class="thumb"><span class="em">🌲</span><span class="badge proc">En proceso</span></div>
-      <div class="body">
-        <h2>Terreno de la casa</h2>
-        <p>Bosque denso, el quincho y el recorrido entre los árboles.</p>
-        <span class="go off">Procesando…</span>
+      <div class="card">
+        <div class="thumb"><span class="em">🌲</span><span class="badge proc">En proceso</span></div>
+        <div class="body">
+          <h3>Terreno de la casa</h3>
+          <p>Bosque denso, el quincho y el recorrido entre los árboles.</p>
+          <span class="go off">Procesando…</span>
+        </div>
       </div>
-    </div>
 
-    <!-- BAJADA -->
-    <div class="card">
-      <div class="thumb"><span class="em">🌊</span><span class="badge proc">En proceso</span></div>
-      <div class="body">
-        <h2>Bajada al lago</h2>
-        <p>El sendero desde el terreno hasta la orilla del Maihue.</p>
-        <span class="go off">Procesando…</span>
+      <div class="card">
+        <div class="thumb"><span class="em">🌊</span><span class="badge proc">En proceso</span></div>
+        <div class="body">
+          <h3>Bajada al lago</h3>
+          <p>El sendero desde el terreno hasta la orilla del Maihue.</p>
+          <span class="go off">Procesando…</span>
+        </div>
       </div>
-    </div>
 
-  </div>
+    </div>
+  </section>
+
+  <!-- Aquí irán más categorías en el futuro (otros lugares / proyectos) -->
 
   <footer>
     Hecho con splatting gaussiano (fotos 360 → escena 3D). Se camina donde se grabó;
     lo lejano queda plano.<br>
-    Proyecto personal de José — <a class="link" href="https://github.com/bigkokoz">bigkokoz</a>.
+    CC FLAÑO — José Flaño · <a class="link" href="https://github.com/bigkokoz">bigkokoz</a>.
   </footer>
 </div>
 </body>

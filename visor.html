@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Terreno Carrán — recorrido 360</title>
+<title>Recorridos 360 CC FLAÑO</title>
 <style>
   :root{ --oro:#ffd480; --verde:#33ff88; }
   *{box-sizing:border-box}
@@ -11,14 +11,12 @@
             font-family:system-ui,Segoe UI,sans-serif;-webkit-tap-highlight-color:transparent}
   canvas{display:block}
 
-  /* panel de ayuda (arriba izq) */
   #info{position:fixed;top:12px;left:12px;z-index:10;color:#eee;background:rgba(0,0,0,.6);
         padding:10px 14px;border-radius:10px;font-size:13px;max-width:300px;line-height:1.5}
   #info b{color:var(--oro)}
   #info kbd{background:#333;border-radius:4px;padding:1px 5px;font-size:12px;border:1px solid #555}
   #st{display:block;margin-top:6px;color:#9ad}
 
-  /* barra de botones */
   .btn{background:rgba(20,20,20,.85);color:#eee;border:1px solid #444;border-radius:22px;
        padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;
        display:inline-flex;align-items:center;gap:7px;transition:.15s}
@@ -34,7 +32,6 @@
   #velbox{display:flex;gap:6px;align-items:center;background:rgba(20,20,20,.85);
           border:1px solid #444;border-radius:22px;padding:3px 6px}
 
-  /* menu celular */
   #menuBtn{display:none;position:fixed;top:12px;right:12px;z-index:12;width:48px;height:48px;
            border-radius:12px;font-size:22px;padding:0;justify-content:center}
   #panelMovil{display:none;position:fixed;top:68px;right:12px;z-index:12;flex-direction:column;
@@ -47,7 +44,6 @@
   #err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;color:#ff9a9a;
        text-align:center;padding:30px;font-size:15px}
 
-  /* en pantallas chicas (celular): ocultar barra inferior y teclas, mostrar menu */
   @media (max-width:760px){
     #barra{display:none}
     #menuBtn{display:inline-flex}
@@ -58,14 +54,13 @@
 </head>
 <body>
 <div id="info">
-  <b id="ttl">Terreno Carrán</b>
+  <b id="ttl">Recorridos 360</b>
   <span class="solo-pc"><br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> caminar · <kbd>Q</kbd>/<kbd>E</kbd> subir/bajar<br>
   arrastrar = mirar · rueda = acercar · <kbd>Shift</kbd> = rápido · <kbd>−</kbd>/<kbd>+</kbd> velocidad tour</span>
   <span id="tipMovil" style="display:none"><br>arrastra = girar sobre el suelo · pellizca = acercar</span>
   <span id="st">Cargando splat…</span>
 </div>
 
-<!-- barra PC -->
 <div id="barra">
   <button class="btn" id="play" disabled>▶ Recorrido</button>
   <div id="velbox">
@@ -77,7 +72,6 @@
   <button class="btn" id="capas" disabled>👁 Guías</button>
 </div>
 
-<!-- menu celular -->
 <button class="btn" id="menuBtn">☰</button>
 <div id="panelMovil">
   <button class="btn" id="playM" disabled>▶ Modo recorrido</button>
@@ -108,14 +102,11 @@
   const err = document.getElementById('err');
   const q = new URLSearchParams(location.search);
 
-  // celular por tamaño o por tacto
   const esMovil = matchMedia('(max-width:760px)').matches || ('ontouchstart' in window);
   if (esMovil) document.getElementById('tipMovil').style.display='inline';
 
   const file  = q.get('f') || (esMovil ? 'union_movil.splat' : 'union.splat');
-  const titulo= q.get('t') || 'Terreno Carrán — recorrido';
-  // La ruta se deduce del nombre del splat (golf.splat -> ruta_golf.json),
-  // salvo que venga explícita en ?r=. Así cada escena usa SU recorrido.
+  const titulo= q.get('t') || 'Recorridos 360';
   function rutaDeArchivo(f){
     const base = f.replace(/_movil/i,'').replace(/\.(splat|ksplat|ply)$/i,'');
     return 'ruta_' + base + '.json';
@@ -139,13 +130,13 @@
   window.__v = { camera, controls, scene };
   controls.target.set(0, 0, 0);
   controls.enableDamping = true;
-  controls.dampingFactor = 0.09;       // un poco más directo
-  controls.zoomSpeed = 2.4;            // zoom más vivo
+  controls.dampingFactor = 0.09;
+  controls.zoomSpeed = 2.4;
   controls.rotateSpeed = 0.95;
   controls.panSpeed = 0.9;
   controls.minDistance = 0.05;
   controls.maxDistance = 300;
-  if ('zoomToCursor' in controls) controls.zoomToCursor = true;  // acerca hacia donde apuntas
+  if ('zoomToCursor' in controls) controls.zoomToCursor = true;
 
   addEventListener('resize', () => {
     camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
@@ -153,18 +144,19 @@
   });
 
   let paso = 0.1, home = null, dots = null, line = null, start = null, pts = [];
-  let capasVisibles = true, last = performance.now();
-  let suelo = null;                 // {p: punto, n: normal} del plano del caminado
+  let curva = null, last = performance.now();
+  let capasVisibles = true, suelo = null;
 
-  // --- estado del recorrido -------------------------------------------------
-  let enTour = false;               // modo recorrido activo (incluye transición)
-  let avanzando = false;            // de verdad avanzando por la ruta
-  let tourT = 0;                    // posición actual en la ruta (índice fraccional)
-  let transicion = null;            // {fromPos, fromTgt, destIdx, t, dur}
-  let mirarLibreHasta = 0;          // mientras el usuario mira, no forzamos la vista
+  // --- estado del recorrido (sobre riel: posición automática, mira libre) ---
+  let enTour = false;        // modo recorrido activo (incluye transición de entrada)
+  let avanzando = false;     // avanzando por el riel
+  let u = 0;                 // progreso [0..1] por LONGITUD (velocidad pareja)
+  let transicion = null;     // {fromPos, fromTgt, destU, t, dur}
+  let yawU = 0, pitchU = 0;  // orientación que el usuario controla (sobre el avance)
+  const SENS = 0.005;        // sensibilidad de giro
   const velMult = [0.5, 1, 2, 4, 8];
-  let velIdx = 2;                   // 2× por defecto
-  const baseRate = 1.6;             // puntos/seg a 1×
+  let velIdx = 2;            // 2×
+  const SEG_1X = 40;         // segundos para recorrer todo a 1×
 
   const splats = new GaussianSplats3D.DropInViewer({ sphericalHarmonicsDegree: shDeg, sharedMemoryForWorkers: false });
   scene.add(splats);
@@ -191,9 +183,15 @@
     habilitarBotones();
   })().catch(e => { st.textContent=''; err.style.display='flex'; err.textContent='No se pudo cargar el splat: '+e; });
 
-  (function loop(){ requestAnimationFrame(loop); pasoTour(); controls.update(); renderer.render(scene, camera); })();
+  // bucle principal: en recorrido manejamos la cámara nosotros; si no, OrbitControls
+  (function loop(){
+    requestAnimationFrame(loop);
+    const now = performance.now(); const dt = Math.min((now-last)/1000, 0.1); last = now;
+    if (enTour) pasoTour(dt); else controls.update();
+    renderer.render(scene, camera);
+  })();
 
-  // --- Ruta: línea + puntos -------------------------------------------------
+  // --- Ruta: línea + puntos + curva suave -----------------------------------
   async function dibujarRuta(archivo){
     let data;
     try { data = await (await fetch('./'+archivo)).json(); }
@@ -205,6 +203,12 @@
     let d=0; for(let i=1;i<pts.length;i++) d+=pts[i].distanceTo(pts[i-1]);
     paso = d/(pts.length-1);
 
+    // curva suave con reparametrización por longitud de arco (velocidad pareja)
+    curva = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.5);
+    curva.arcLengthDivisions = Math.max(600, pts.length*6);
+    curva.updateArcLengths();
+    const suave = curva.getSpacedPoints(Math.max(160, pts.length*2)); // línea visual más fluida
+
     const puntoTex = (()=>{
       const c=document.createElement('canvas'); c.width=c.height=64;
       const x=c.getContext('2d'); const g=x.createRadialGradient(32,32,0,32,32,32);
@@ -215,7 +219,7 @@
     })();
 
     line = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.BufferGeometry().setFromPoints(suave),
       new THREE.LineBasicMaterial({color:0x33ff88, transparent:true, opacity:0.45, depthTest:false}));
     line.renderOrder = 999; scene.add(line);
 
@@ -234,7 +238,6 @@
 
     if (data.up_mundo) { camera.up.set(...data.up_mundo); upMundo.set(...data.up_mundo); }
 
-    // plano del suelo para el pivote tipo Google Earth
     const centro = new THREE.Vector3();
     pts.forEach(p=>centro.add(p)); centro.multiplyScalar(1/pts.length);
     suelo = { p: centro, n: upMundo.clone().normalize() };
@@ -246,21 +249,26 @@
     }
     irA(home.pos, home.look);
 
-    // tocar/clic en un punto = ir ahí (solo fuera del recorrido)
+    // --- gestos del puntero --------------------------------------------------
     const ray = new THREE.Raycaster(); ray.params.Points.threshold = paso*0.7;
-    const m = new THREE.Vector2(); let down=null, movidoEnTour=false;
+    const m = new THREE.Vector2(); let down=null;
     renderer.domElement.addEventListener('pointerdown', e=>{
-      down=[e.clientX,e.clientY]; movidoEnTour=false;
-      fijarPivoteSuelo();                 // ancla el giro al punto del suelo que miras
+      down=[e.clientX,e.clientY];
+      if(!enTour) fijarPivoteSuelo();      // fuera del tour: giro anclado al suelo
     });
     renderer.domElement.addEventListener('pointermove', e=>{
       if(!down) return;
-      const mov=Math.hypot(e.clientX-down[0],e.clientY-down[1]);
-      if(mov>4 && enTour){ mirarLibreHasta = performance.now()+2500; movidoEnTour=true; }
+      if(enTour){                           // en tour: el usuario controla la orientación
+        const dx=e.clientX-down[0], dy=e.clientY-down[1];
+        yawU   -= dx*SENS;
+        pitchU -= dy*SENS;
+        pitchU  = Math.max(-1.3, Math.min(1.3, pitchU));
+        down=[e.clientX,e.clientY];
+      }
     });
     renderer.domElement.addEventListener('pointerup', e=>{
-      if(!down) return; const moved=Math.hypot(e.clientX-down[0],e.clientY-down[1]); down=null;
-      if(moved>6 || !dots || enTour) return;     // durante el tour no saltamos por toques
+      if(!down) return; const moved=Math.hypot(e.clientX-down[0],e.clientY-down[1]); const eraTour=enTour; down=null;
+      if(moved>6 || !dots || eraTour) return;   // tocar un punto solo fuera del tour
       m.x=(e.clientX/innerWidth)*2-1; m.y=-(e.clientY/innerHeight)*2+1;
       ray.setFromCamera(m,camera);
       const hit=ray.intersectObject(dots);
@@ -271,18 +279,17 @@
 
   function irA(pos, look){ camera.position.copy(pos); controls.target.copy(look); controls.update(); }
 
-  // ancla el objetivo de giro al punto del suelo que la cámara está mirando,
-  // sobre el mismo rayo de visión (no salta la vista, solo cambia el centro de giro)
+  // giro anclado al punto del suelo que miras (modo libre, no tour)
   function fijarPivoteSuelo(){
     const dir = new THREE.Vector3().subVectors(controls.target, camera.position);
     if(dir.lengthSq()<1e-9) return;
     dir.normalize();
-    let dist = 4*paso;                         // punto cercano, delante de donde estoy
+    let dist = 4*paso;
     if(suelo){
       const denom = dir.dot(suelo.n);
       if(Math.abs(denom)>1e-4){
         const t = suelo.n.dot(new THREE.Vector3().subVectors(suelo.p, camera.position)) / denom;
-        if(t>0.3) dist = Math.min(t, 8*paso);  // si el suelo cae más cerca, úsalo
+        if(t>0.3) dist = Math.min(t, 8*paso);
       }
     }
     controls.target.copy(camera.position).addScaledVector(dir, dist);
@@ -290,69 +297,79 @@
 
   // --- Guías on/off ---------------------------------------------------------
   function aplicarVisibilidad(){
-    const v = capasVisibles && !enTour;   // en recorrido se ocultan (estorban)
+    const v = capasVisibles && !enTour;
     [line,dots,start].forEach(o=>{ if(o) o.visible = v; });
   }
   function toggleCapas(){
     capasVisibles = !capasVisibles;
     aplicarVisibilidad();
-    const txt = capasVisibles ? '👁 Guías' : '👁 Guías (off)';
-    const txtM= capasVisibles ? '👁 Ocultar guías' : '👁 Mostrar guías';
-    setBtn('capas', txt, capasVisibles); setBtn('capasM', txtM, capasVisibles);
+    setBtn('capas', capasVisibles?'👁 Guías':'👁 Guías (off)', capasVisibles);
+    setBtn('capasM', capasVisibles?'👁 Ocultar guías':'👁 Mostrar guías', capasVisibles);
   }
 
-  // --- Modo recorrido (tour) -----------------------------------------------
+  // --- Recorrido sobre riel -------------------------------------------------
   function easeInOut(k){ return k<0.5 ? 2*k*k : 1 - Math.pow(-2*k+2,2)/2; }
 
-  function pasoTour(){
-    const now=performance.now(), dt=Math.min((now-last)/1000,0.1); last=now;
+  // dirección de mira = tangente del riel girada por el yaw/pitch del usuario
+  function orientar(fwd){
+    const up = upMundo.clone().normalize();
+    const q1 = new THREE.Quaternion().setFromAxisAngle(up, yawU);
+    const f1 = fwd.clone().applyQuaternion(q1);
+    let r1 = new THREE.Vector3().crossVectors(f1, up);
+    if(r1.lengthSq()<1e-6) r1.set(1,0,0); r1.normalize();
+    const q2 = new THREE.Quaternion().setFromAxisAngle(r1, pitchU);
+    return f1.applyQuaternion(q2).normalize();
+  }
 
-    // transición suave desde donde estoy hacia el punto de arranque/retome
-    if(transicion){
+  function pasoTour(dt){
+    if(!curva) return;
+
+    if(transicion){                      // vuelo suave desde donde estoy hacia el arranque/retome
       transicion.t += dt/transicion.dur;
       const k = easeInOut(Math.min(1,transicion.t));
-      const dest = pts[transicion.destIdx];
-      const look = pts[Math.min(pts.length-1, transicion.destIdx+3)];
-      camera.position.lerpVectors(transicion.fromPos, dest, k);
-      controls.target.lerpVectors(transicion.fromTgt, look, k);
-      if(transicion.t>=1){ transicion=null; avanzando=true; }
+      const dPos = curva.getPointAt(transicion.destU);
+      const fwd  = curva.getTangentAt(transicion.destU).normalize();
+      const dTgt = dPos.clone().addScaledVector(fwd, 4*paso);
+      camera.position.lerpVectors(transicion.fromPos, dPos, k);
+      const tgt = new THREE.Vector3().lerpVectors(transicion.fromTgt, dTgt, k);
+      camera.up.copy(upMundo); controls.target.copy(tgt); camera.lookAt(tgt);
+      if(transicion.t>=1){ u=transicion.destU; transicion=null; avanzando=true; }
       return;
     }
-    if(!avanzando || pts.length<2) return;
+    if(!avanzando) return;
 
-    // mientras el usuario mira, el recorrido se queda quieto y pivota desde donde está
-    if(now <= mirarLibreHasta) return;
+    // avance por LONGITUD → velocidad pareja (no se pega donde grabé lento)
+    u += dt * (velMult[velIdx]/SEG_1X);
+    if(u>=1){ pararTour(true); irA(home.pos, home.look); return; }
 
-    tourT += dt * baseRate * velMult[velIdx];
-    if(tourT >= pts.length-1){            // llegó al final → termina y queda listo para empezar de nuevo
-      pararTour(true); irA(home.pos, home.look); return;
-    }
-    const i=Math.floor(tourT), f=tourT-i;
-    const p = pts[i].clone().lerp(pts[Math.min(i+1,pts.length-1)], f);
-    camera.position.lerp(p, 0.3);
-    const j = Math.min(pts.length-1, i+3);
-    controls.target.lerp(pts[j].clone(), 0.12);
+    const pos = curva.getPointAt(u);
+    const fwd = curva.getTangentAt(u).normalize();
+    const viewDir = orientar(fwd);                 // la posición avanza; tú mandas la mira
+    camera.position.lerp(pos, 0.35);               // suaviza el seguimiento
+    const tgt = camera.position.clone().addScaledVector(viewDir, 4*paso);
+    camera.up.copy(upMundo); controls.target.copy(tgt); camera.lookAt(tgt);
   }
 
   function iniciarTour(){
-    if(pts.length<2) return;
-    enTour = true; avanzando = false;
-    aplicarVisibilidad();                 // oculta las guías
-    const retomar = (tourT>0 && tourT < pts.length-1);
-    const destIdx = retomar ? Math.floor(tourT) : 0;
-    if(!retomar) tourT = 0;
-    transicion = { fromPos:camera.position.clone(), fromTgt:controls.target.clone(), destIdx, t:0, dur:1.0 };
+    if(!curva) return;
+    enTour = true; avanzando = false; controls.enabled = false;
+    aplicarVisibilidad();                          // oculta guías
+    const retomar = (u>0 && u<1);
+    const destU = retomar ? u : 0;
+    if(!retomar) u = 0;
+    yawU = 0; pitchU = 0;                           // arranca mirando hacia adelante
+    transicion = { fromPos:camera.position.clone(), fromTgt:controls.target.clone(), destU, t:0, dur:1.0 };
     setBtn('play','⏸ Pausar',true); setBtn('playM','⏸ Pausar',true);
   }
   function pararTour(reset){
     enTour = false; avanzando = false; transicion = null;
-    if(reset) tourT = 0;                   // Inicio / fin → arranca de nuevo; pausa normal → retoma
-    aplicarVisibilidad();                 // vuelve a mostrar las guías (si estaban)
+    if(reset) u = 0;
+    controls.enabled = true; controls.update();     // re-sincroniza OrbitControls (sin salto)
+    aplicarVisibilidad();
     setBtn('play','▶ Recorrido',false); setBtn('playM','▶ Modo recorrido',false);
   }
   function toggleTour(){ enTour ? pararTour(false) : iniciarTour(); }
 
-  // --- Velocidad del tour (acelerador / freno) ------------------------------
   function setVel(d){
     velIdx = Math.max(0, Math.min(velMult.length-1, velIdx+d));
     const t = velMult[velIdx] + '×';
@@ -371,23 +388,24 @@
       const now=performance.now(), dt=Math.min((now-lt)/1000,0.1); lt=now;
       let v = paso*2.5*dt; if(keys['ShiftLeft']||keys['ShiftRight']) v*=3;
       const anda = keys['KeyW']||keys['KeyS']||keys['KeyA']||keys['KeyD']||keys['KeyE']||keys['KeyQ'];
-      if(anda && enTour) pararTour(false);     // caminar pausa el tour (retomable)
-      fwd.subVectors(controls.target,camera.position).normalize();
-      right.crossVectors(fwd,up).normalize(); mov.set(0,0,0);
-      if(keys['KeyW'])mov.add(fwd); if(keys['KeyS'])mov.sub(fwd);
-      if(keys['KeyD'])mov.add(right); if(keys['KeyA'])mov.sub(right);
-      if(keys['KeyE'])mov.add(up); if(keys['KeyQ'])mov.sub(up);
-      if(mov.lengthSq()>0){ mov.normalize().multiplyScalar(v); camera.position.add(mov); controls.target.add(mov); }
+      if(anda && enTour) pararTour(false);
+      if(!enTour){
+        fwd.subVectors(controls.target,camera.position).normalize();
+        right.crossVectors(fwd,up).normalize(); mov.set(0,0,0);
+        if(keys['KeyW'])mov.add(fwd); if(keys['KeyS'])mov.sub(fwd);
+        if(keys['KeyD'])mov.add(right); if(keys['KeyA'])mov.sub(right);
+        if(keys['KeyE'])mov.add(up); if(keys['KeyQ'])mov.sub(up);
+        if(mov.lengthSq()>0){ mov.normalize().multiplyScalar(v); camera.position.add(mov); controls.target.add(mov); }
+      }
       requestAnimationFrame(step);
     })();
-    // teclas de velocidad del tour
     addEventListener('keydown', e=>{
       if(e.key==='+'||e.key==='='||e.code==='BracketRight') setVel(+1);
       if(e.key==='-'||e.key==='_'||e.code==='BracketLeft')  setVel(-1);
     });
   }
 
-  // --- Botones (PC + celular comparten acciones) ----------------------------
+  // --- Botones --------------------------------------------------------------
   function setBtn(id, txt, on){ const b=document.getElementById(id); if(!b)return; b.textContent=txt; b.classList.toggle('on',!!on); }
   function habilitarBotones(){
     ['play','inicio','capas','playM','inicioM','capasM','vmenos','vmas','vmenosM','vmasM']
@@ -405,7 +423,6 @@
     document.getElementById('vmasM').onclick   = ()=>setVel(+1);
   }
 
-  // --- Menu celular ---------------------------------------------------------
   const panelM=document.getElementById('panelMovil');
   function cerrarMenu(){ panelM.style.display='none'; }
   document.getElementById('menuBtn').onclick = ()=>{ panelM.style.display = panelM.style.display==='flex'?'none':'flex'; };
