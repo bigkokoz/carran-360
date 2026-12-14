@@ -25,18 +25,24 @@
   .btn:hover{background:#2a2a2a;border-color:#666}
   .btn.on{background:var(--oro);color:#111;border-color:var(--oro)}
   .btn:disabled{opacity:.4;cursor:default}
+  .vbtn{padding:10px 13px;font-size:17px;font-weight:800}
+  #vlabel,#vlabelM{color:var(--oro);font-weight:800;min-width:40px;text-align:center;font-size:14px}
 
   #barra{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:10;
-         display:flex;gap:10px;align-items:center}
+         display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
   #play{background:var(--oro);color:#111;border-color:var(--oro);font-size:15px;padding:11px 20px}
+  #velbox{display:flex;gap:6px;align-items:center;background:rgba(20,20,20,.85);
+          border:1px solid #444;border-radius:22px;padding:3px 6px}
 
   /* menu celular */
   #menuBtn{display:none;position:fixed;top:12px;right:12px;z-index:12;width:48px;height:48px;
            border-radius:12px;font-size:22px;padding:0;justify-content:center}
   #panelMovil{display:none;position:fixed;top:68px;right:12px;z-index:12;flex-direction:column;
               gap:10px;background:rgba(15,15,15,.95);padding:14px;border-radius:14px;
-              border:1px solid #444;min-width:210px}
+              border:1px solid #444;min-width:220px}
   #panelMovil .btn{width:100%;justify-content:flex-start}
+  #velboxM{display:flex;gap:6px;align-items:center;justify-content:space-between;
+           background:rgba(30,30,30,.9);border:1px solid #444;border-radius:12px;padding:6px 8px}
 
   #err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;color:#ff9a9a;
        text-align:center;padding:30px;font-size:15px}
@@ -54,14 +60,19 @@
 <div id="info">
   <b id="ttl">Terreno Carrán</b>
   <span class="solo-pc"><br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> caminar · <kbd>Q</kbd>/<kbd>E</kbd> subir/bajar<br>
-  arrastrar = mirar · rueda = acercar · <kbd>Shift</kbd> = rápido</span>
-  <span id="tipMovil" style="display:none"><br>arrastra = mirar · pellizca = acercar · toca un punto = ir ahí</span>
+  arrastrar = mirar · rueda = acercar · <kbd>Shift</kbd> = rápido · <kbd>−</kbd>/<kbd>+</kbd> velocidad tour</span>
+  <span id="tipMovil" style="display:none"><br>arrastra = girar sobre el suelo · pellizca = acercar</span>
   <span id="st">Cargando splat…</span>
 </div>
 
 <!-- barra PC -->
 <div id="barra">
   <button class="btn" id="play" disabled>▶ Recorrido</button>
+  <div id="velbox">
+    <button class="btn vbtn" id="vmenos" title="Más lento">−</button>
+    <span id="vlabel">2×</span>
+    <button class="btn vbtn" id="vmas" title="Más rápido">+</button>
+  </div>
   <button class="btn" id="inicio" disabled>⟲ Inicio</button>
   <button class="btn" id="capas" disabled>👁 Guías</button>
 </div>
@@ -70,6 +81,11 @@
 <button class="btn" id="menuBtn">☰</button>
 <div id="panelMovil">
   <button class="btn" id="playM" disabled>▶ Modo recorrido</button>
+  <div id="velboxM">
+    <button class="btn vbtn" id="vmenosM">−</button>
+    <span id="vlabelM">2×</span>
+    <button class="btn vbtn" id="vmasM">+</button>
+  </div>
   <button class="btn" id="inicioM" disabled>⟲ Volver al inicio</button>
   <button class="btn" id="capasM" disabled>👁 Mostrar guías</button>
 </div>
@@ -123,8 +139,13 @@
   window.__v = { camera, controls, scene };
   controls.target.set(0, 0, 0);
   controls.enableDamping = true;
-  controls.dampingFactor = 0.12;
-  controls.zoomSpeed = 1.2;
+  controls.dampingFactor = 0.09;       // un poco más directo
+  controls.zoomSpeed = 2.4;            // zoom más vivo
+  controls.rotateSpeed = 0.95;
+  controls.panSpeed = 0.9;
+  controls.minDistance = 0.05;
+  controls.maxDistance = 300;
+  if ('zoomToCursor' in controls) controls.zoomToCursor = true;  // acerca hacia donde apuntas
 
   addEventListener('resize', () => {
     camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
@@ -132,14 +153,22 @@
   });
 
   let paso = 0.1, home = null, dots = null, line = null, start = null, pts = [];
-  let capasVisibles = true, tour = false, tourT = 0, last = performance.now();
+  let capasVisibles = true, last = performance.now();
+  let suelo = null;                 // {p: punto, n: normal} del plano del caminado
+
+  // --- estado del recorrido -------------------------------------------------
+  let enTour = false;               // modo recorrido activo (incluye transición)
+  let avanzando = false;            // de verdad avanzando por la ruta
+  let tourT = 0;                    // posición actual en la ruta (índice fraccional)
+  let transicion = null;            // {fromPos, fromTgt, destIdx, t, dur}
+  let mirarLibreHasta = 0;          // mientras el usuario mira, no forzamos la vista
+  const velMult = [0.5, 1, 2, 4, 8];
+  let velIdx = 2;                   // 2× por defecto
+  const baseRate = 1.6;             // puntos/seg a 1×
 
   const splats = new GaussianSplats3D.DropInViewer({ sphericalHarmonicsDegree: shDeg, sharedMemoryForWorkers: false });
   scene.add(splats);
 
-  // Descargamos el archivo nosotros (el navegador descomprime bien el gzip de GitHub)
-  // y le pasamos los bytes al visor como blob, indicando el formato a mano.
-  // Así funciona en cualquier hosting, comprima o no.
   const fmt = /\.ksplat$/i.test(file) ? GaussianSplats3D.SceneFormat.KSplat
             : /\.splat$/i.test(file)  ? GaussianSplats3D.SceneFormat.Splat
             :                           GaussianSplats3D.SceneFormat.Ply;
@@ -204,6 +233,12 @@
     start.renderOrder = 1001; start.position.copy(pts[0]); scene.add(start);
 
     if (data.up_mundo) { camera.up.set(...data.up_mundo); upMundo.set(...data.up_mundo); }
+
+    // plano del suelo para el pivote tipo Google Earth
+    const centro = new THREE.Vector3();
+    pts.forEach(p=>centro.add(p)); centro.multiplyScalar(1/pts.length);
+    suelo = { p: centro, n: upMundo.clone().normalize() };
+
     if (data.mirador && data.mirador.pos && data.mirador.look) {
       home = { pos:new THREE.Vector3(...data.mirador.pos), look:new THREE.Vector3(...data.mirador.look) };
     } else {
@@ -211,55 +246,117 @@
     }
     irA(home.pos, home.look);
 
-    // tocar/clic en un punto = ir ahí
+    // tocar/clic en un punto = ir ahí (solo fuera del recorrido)
     const ray = new THREE.Raycaster(); ray.params.Points.threshold = paso*0.7;
-    const m = new THREE.Vector2(); let down=null;
-    renderer.domElement.addEventListener('pointerdown', e=>{ down=[e.clientX,e.clientY]; if(tour) pararTour(); });
+    const m = new THREE.Vector2(); let down=null, movidoEnTour=false;
+    renderer.domElement.addEventListener('pointerdown', e=>{
+      down=[e.clientX,e.clientY]; movidoEnTour=false;
+      fijarPivoteSuelo();                 // ancla el giro al punto del suelo que miras
+    });
+    renderer.domElement.addEventListener('pointermove', e=>{
+      if(!down) return;
+      const mov=Math.hypot(e.clientX-down[0],e.clientY-down[1]);
+      if(mov>4 && enTour){ mirarLibreHasta = performance.now()+4000; movidoEnTour=true; }
+    });
     renderer.domElement.addEventListener('pointerup', e=>{
       if(!down) return; const moved=Math.hypot(e.clientX-down[0],e.clientY-down[1]); down=null;
-      if(moved>6 || !dots) return;
+      if(moved>6 || !dots || enTour) return;     // durante el tour no saltamos por toques
       m.x=(e.clientX/innerWidth)*2-1; m.y=-(e.clientY/innerHeight)*2+1;
       ray.setFromCamera(m,camera);
       const hit=ray.intersectObject(dots);
       if(hit.length){ const i=hit[0].index; irA(pts[i].clone(), (pts[i+1]||pts[i-1]).clone()); }
     });
-    addEventListener('keydown', e=>{ if(e.code==='KeyR' && home){ pararTour(); irA(home.pos,home.look);} });
+    addEventListener('keydown', e=>{ if(e.code==='KeyR' && home){ pararTour(true); irA(home.pos,home.look);} });
   }
 
   function irA(pos, look){ camera.position.copy(pos); controls.target.copy(look); controls.update(); }
 
-  // --- Capas (líneas + puntos) on/off --------------------------------------
+  // ancla el objetivo de giro al punto del suelo que la cámara está mirando,
+  // sobre el mismo rayo de visión (no salta la vista, solo cambia el centro de giro)
+  function fijarPivoteSuelo(){
+    if(!suelo) return;
+    const dir = new THREE.Vector3().subVectors(controls.target, camera.position);
+    if(dir.lengthSq()<1e-9) return;
+    dir.normalize();
+    const denom = dir.dot(suelo.n);
+    if(Math.abs(denom)<1e-5) return;
+    const t = suelo.n.dot(new THREE.Vector3().subVectors(suelo.p, camera.position)) / denom;
+    if(t>0.3 && t<150){
+      controls.target.copy(camera.position).addScaledVector(dir, t);
+    }
+  }
+
+  // --- Guías on/off ---------------------------------------------------------
+  function aplicarVisibilidad(){
+    const v = capasVisibles && !enTour;   // en recorrido se ocultan (estorban)
+    [line,dots,start].forEach(o=>{ if(o) o.visible = v; });
+  }
   function toggleCapas(){
     capasVisibles = !capasVisibles;
-    [line,dots,start].forEach(o=>{ if(o) o.visible = capasVisibles; });
+    aplicarVisibilidad();
     const txt = capasVisibles ? '👁 Guías' : '👁 Guías (off)';
     const txtM= capasVisibles ? '👁 Ocultar guías' : '👁 Mostrar guías';
     setBtn('capas', txt, capasVisibles); setBtn('capasM', txtM, capasVisibles);
   }
 
   // --- Modo recorrido (tour) -----------------------------------------------
+  function easeInOut(k){ return k<0.5 ? 2*k*k : 1 - Math.pow(-2*k+2,2)/2; }
+
   function pasoTour(){
     const now=performance.now(), dt=Math.min((now-last)/1000,0.1); last=now;
-    if(!tour || pts.length<2) return;
-    tourT += dt * 1.3;                         // velocidad: ~1.3 puntos por segundo
-    if(tourT >= pts.length-1){ tourT = pts.length-1; pararTour(); irA(home.pos,home.look); return; }
+
+    // transición suave desde donde estoy hacia el punto de arranque/retome
+    if(transicion){
+      transicion.t += dt/transicion.dur;
+      const k = easeInOut(Math.min(1,transicion.t));
+      const dest = pts[transicion.destIdx];
+      const look = pts[Math.min(pts.length-1, transicion.destIdx+3)];
+      camera.position.lerpVectors(transicion.fromPos, dest, k);
+      controls.target.lerpVectors(transicion.fromTgt, look, k);
+      if(transicion.t>=1){ transicion=null; avanzando=true; }
+      return;
+    }
+    if(!avanzando || pts.length<2) return;
+
+    tourT += dt * baseRate * velMult[velIdx];
+    if(tourT >= pts.length-1){            // llegó al final → termina y queda listo para empezar de nuevo
+      pararTour(true); irA(home.pos, home.look); return;
+    }
     const i=Math.floor(tourT), f=tourT-i;
     const p = pts[i].clone().lerp(pts[Math.min(i+1,pts.length-1)], f);
-    const j = Math.min(pts.length-1, i+3);     // mirar un poco adelante
-    const look = pts[Math.min(j,pts.length-1)].clone();
-    camera.position.lerp(p, 0.25);
-    controls.target.lerp(look, 0.25);
+    camera.position.lerp(p, 0.3);
+    // solo reencuadra la vista si el usuario no está mirando libremente
+    if(now > mirarLibreHasta){
+      const j = Math.min(pts.length-1, i+3);
+      controls.target.lerp(pts[j].clone(), 0.12);
+    }
   }
+
   function iniciarTour(){
     if(pts.length<2) return;
-    tour=true; tourT=0; irA(pts[0].clone(), pts[Math.min(3,pts.length-1)].clone());
-    setBtn('play','⏸ Pausar',true); setBtn('playM','⏸ Pausar recorrido',true);
+    enTour = true; avanzando = false;
+    aplicarVisibilidad();                 // oculta las guías
+    const retomar = (tourT>0 && tourT < pts.length-1);
+    const destIdx = retomar ? Math.floor(tourT) : 0;
+    if(!retomar) tourT = 0;
+    transicion = { fromPos:camera.position.clone(), fromTgt:controls.target.clone(), destIdx, t:0, dur:1.0 };
+    setBtn('play','⏸ Pausar',true); setBtn('playM','⏸ Pausar',true);
   }
-  function pararTour(){
-    tour=false;
+  function pararTour(reset){
+    enTour = false; avanzando = false; transicion = null;
+    if(reset) tourT = 0;                   // Inicio / fin → arranca de nuevo; pausa normal → retoma
+    aplicarVisibilidad();                 // vuelve a mostrar las guías (si estaban)
     setBtn('play','▶ Recorrido',false); setBtn('playM','▶ Modo recorrido',false);
   }
-  function toggleTour(){ tour ? pararTour() : iniciarTour(); }
+  function toggleTour(){ enTour ? pararTour(false) : iniciarTour(); }
+
+  // --- Velocidad del tour (acelerador / freno) ------------------------------
+  function setVel(d){
+    velIdx = Math.max(0, Math.min(velMult.length-1, velIdx+d));
+    const t = velMult[velIdx] + '×';
+    const a=document.getElementById('vlabel'); if(a) a.textContent=t;
+    const b=document.getElementById('vlabelM'); if(b) b.textContent=t;
+  }
 
   // --- Caminar (solo PC) ----------------------------------------------------
   function habilitarCaminar(){
@@ -272,7 +369,7 @@
       const now=performance.now(), dt=Math.min((now-lt)/1000,0.1); lt=now;
       let v = paso*2.5*dt; if(keys['ShiftLeft']||keys['ShiftRight']) v*=3;
       const anda = keys['KeyW']||keys['KeyS']||keys['KeyA']||keys['KeyD']||keys['KeyE']||keys['KeyQ'];
-      if(anda && tour) pararTour();
+      if(anda && enTour) pararTour(false);     // caminar pausa el tour (retomable)
       fwd.subVectors(controls.target,camera.position).normalize();
       right.crossVectors(fwd,up).normalize(); mov.set(0,0,0);
       if(keys['KeyW'])mov.add(fwd); if(keys['KeyS'])mov.sub(fwd);
@@ -281,19 +378,29 @@
       if(mov.lengthSq()>0){ mov.normalize().multiplyScalar(v); camera.position.add(mov); controls.target.add(mov); }
       requestAnimationFrame(step);
     })();
+    // teclas de velocidad del tour
+    addEventListener('keydown', e=>{
+      if(e.key==='+'||e.key==='='||e.code==='BracketRight') setVel(+1);
+      if(e.key==='-'||e.key==='_'||e.code==='BracketLeft')  setVel(-1);
+    });
   }
 
   // --- Botones (PC + celular comparten acciones) ----------------------------
   function setBtn(id, txt, on){ const b=document.getElementById(id); if(!b)return; b.textContent=txt; b.classList.toggle('on',!!on); }
   function habilitarBotones(){
-    ['play','inicio','capas','playM','inicioM','capasM'].forEach(id=>{const b=document.getElementById(id); if(b)b.disabled=false;});
-    const volver=()=>{ pararTour(); if(home) irA(home.pos,home.look); cerrarMenu(); };
+    ['play','inicio','capas','playM','inicioM','capasM','vmenos','vmas','vmenosM','vmasM']
+      .forEach(id=>{const b=document.getElementById(id); if(b)b.disabled=false;});
+    const volver=()=>{ pararTour(true); if(home) irA(home.pos,home.look); cerrarMenu(); };
     document.getElementById('play').onclick   = toggleTour;
     document.getElementById('inicio').onclick = volver;
     document.getElementById('capas').onclick  = toggleCapas;
+    document.getElementById('vmenos').onclick = ()=>setVel(-1);
+    document.getElementById('vmas').onclick   = ()=>setVel(+1);
     document.getElementById('playM').onclick   = ()=>{ toggleTour(); cerrarMenu(); };
     document.getElementById('inicioM').onclick = volver;
     document.getElementById('capasM').onclick  = ()=>{ toggleCapas(); };
+    document.getElementById('vmenosM').onclick = ()=>setVel(-1);
+    document.getElementById('vmasM').onclick   = ()=>setVel(+1);
   }
 
   // --- Menu celular ---------------------------------------------------------
