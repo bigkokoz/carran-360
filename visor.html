@@ -7,7 +7,7 @@
 <style>
   :root{ --oro:#ffd480; --verde:#33ff88; }
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:#0d0d0d;overflow:hidden;
+  html,body{margin:0;height:100%;background:#ffffff;overflow:hidden;
             font-family:system-ui,Segoe UI,sans-serif;-webkit-tap-highlight-color:transparent}
   canvas{display:block}
 
@@ -121,6 +121,8 @@
   document.body.appendChild(renderer.domElement);
 
   const scene  = new THREE.Scene();
+  scene.background = new THREE.Color(0xffffff);   // fondo infinito blanco
+  renderer.setClearColor(0xffffff, 1);
   const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.02, 2000);
   camera.up.set(0, -1, 0);
   const upMundo = new THREE.Vector3(0, -1, 0);
