@@ -188,8 +188,27 @@
     requestAnimationFrame(loop);
     const now = performance.now(); const dt = Math.min((now-last)/1000, 0.1); last = now;
     if (enTour) pasoTour(dt); else controls.update();
+    clampSuelo();
     renderer.render(scene, camera);
   })();
+
+  // Tope de piso: no dejar que la cámara se hunda bajo el terreno.
+  // Usa el punto de ruta más cercano como referencia de altura local
+  // (así respeta las pendientes, p.ej. la bajada).
+  let TOPE_PISO = 0.6;   // cuánto se permite bajar la ruta, en "pasos"
+  function clampSuelo(){
+    if (!pts.length || !paso) return;
+    const up = upMundo.clone().normalize();
+    let best = pts[0], bd = Infinity;
+    for (const p of pts){ const d = p.distanceToSquared(camera.position); if (d < bd){ bd = d; best = p; } }
+    const h = camera.position.clone().sub(best).dot(up);   // altura sobre la ruta
+    const minH = -TOPE_PISO * paso;
+    if (h < minH){
+      const push = minH - h;
+      camera.position.addScaledVector(up, push);
+      controls.target.addScaledVector(up, push);
+    }
+  }
 
   // --- Ruta: línea + puntos + curva suave -----------------------------------
   async function dibujarRuta(archivo){
