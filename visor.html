@@ -180,8 +180,8 @@
     await splats.addSplatScene(url, { showLoadingUI:true, progressiveLoad:false, format: fmt });
     URL.revokeObjectURL(url);
     await dibujarRuta(rutaF);
-    st.textContent = esMovil ? 'Listo. Toca ☰ para el recorrido.' : 'Listo. Camina con W A S D o aprieta ▶ Recorrido.';
-    if (!esMovil) habilitarCaminar();
+    st.textContent = esMovil ? 'Listo. Toca ☰ o camina con W A S D.' : 'Listo. Camina con W A S D o aprieta ▶ Recorrido.';
+    habilitarCaminar();   // teclado SIEMPRE activo (aunque la ventana quede angosta)
     habilitarBotones();
   })().catch(e => { st.textContent=''; err.style.display='flex'; err.textContent='No se pudo cargar el splat: '+e; });
 
